@@ -72,5 +72,5 @@ DEFAULT_PILLAR = "General Overview"
 # ---------------------------------------------------------------------------
 LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
 GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
-GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GEMINI_TEMPERATURE = 0.0  # Deterministic output for reliable inline citations

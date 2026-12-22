@@ -174,16 +174,23 @@ Includes a built-in container `HEALTHCHECK` polling `http://127.0.0.1:8000/healt
 Run the LLM-as-a-Judge A/B benchmark (Naive vector-only RAG vs. Two-Stage Hybrid RAG) over the 20 questions in [`data/eval_benchmark.json`](data/eval_benchmark.json) (15 in-domain AWS Well-Architected questions + 5 out-of-domain traps):
 
 ```bash
+# Recommended for Colab/full runs to avoid Gemini's 20 requests/day free-tier limit:
+export LLM_PROVIDER=groq
+export GROQ_API_KEY=your-groq-api-key-here
+export GROQ_MODEL=openai/gpt-oss-120b
+
 python -m src.evaluator
 ```
 
 Outputs are written to `data/benchmark_results.csv` and [`data/benchmark_results.md`](data/benchmark_results.md).
 
+**Verified Colab Results** (`data/wellarchitected-framework-2023-04-10.pdf`, 20-question suite: 15 in-domain + 5 out-of-domain, `LIGHTWEIGHT_MODE=false`, LLM & judge via Groq `openai/gpt-oss-120b`):
+
 | Evaluation Metric | Naive RAG (Baseline) | Hybrid RAG (This Engine) | Δ Impact |
 |---|:---:|:---:|---|
-| Citation Compliance | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] |
-| Context Grounding Score | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] |
-| Out-of-Domain Refusal Rate | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] |
+| Citation Compliance | 0% | **67%** | +67 pts |
+| Context Grounding Score | 68.5 / 100 | **70.0 / 100** | +1.6 pts |
+| Out-of-Domain Refusal Rate | 0% | **100%** | +100 pts |
 
 Full report target: [`data/benchmark_results.md`](data/benchmark_results.md).
 
