@@ -68,7 +68,9 @@ AWS_PILLARS: tuple[str, ...] = (
 DEFAULT_PILLAR = "General Overview"
 
 # ---------------------------------------------------------------------------
-# Gemini LLM settings (used via LangChain ChatGoogleGenerativeAI)
+# LLM provider settings (Gemini default; optional Groq via langchain-groq)
 # ---------------------------------------------------------------------------
-GEMINI_MODEL = "gemini-2.5-flash-lite"
+LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
+GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 GEMINI_TEMPERATURE = 0.0  # Deterministic output for reliable inline citations

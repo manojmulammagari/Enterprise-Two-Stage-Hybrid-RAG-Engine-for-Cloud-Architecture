@@ -4,9 +4,10 @@ uvicorn[standard]>=0.30.0,<1.0.0
 pydantic>=2.9.0,<3.0.0
 python-dotenv>=1.0.0,<2.0.0
 
-# LangChain 1.x + Gemini
+# LangChain 1.x + Gemini / Groq
 langchain-core>=1.0.0,<2.0.0
 langchain-google-genai>=4.0.0,<5.0.0
+langchain-groq>=0.3.0,<2.0.0
 
 # PDF parsing & Two-Stage Hybrid Retrieval
 pypdf>=5.0.0,<8.0.0

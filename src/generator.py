@@ -11,11 +11,12 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from src.config import GEMINI_MODEL, GEMINI_TEMPERATURE
+from src import config
 from src.retriever import RetrievedChunk
 
 if TYPE_CHECKING:
     from chromadb import Collection
+    from langchain_core.language_models.chat_models import BaseChatModel
 
 logger = logging.getLogger(__name__)
 
@@ -72,13 +73,25 @@ def extract_citations(text: str) -> list[str]:
     return list(dict.fromkeys(CITATION_PATTERN.findall(text)))
 
 
-def get_llm(temperature: float = GEMINI_TEMPERATURE) -> ChatGoogleGenerativeAI | None:
-    """Create a Gemini chat model from GEMINI_API_KEY or GOOGLE_API_KEY."""
+def get_llm(temperature: float = config.GEMINI_TEMPERATURE) -> BaseChatModel | None:
+    """Create a chat model for the configured LLM_PROVIDER ('gemini' or 'groq')."""
+    if config.LLM_PROVIDER == "groq":
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            return None
+        from langchain_groq import ChatGroq
+
+        return ChatGroq(
+            model=config.GROQ_MODEL,
+            temperature=temperature,
+            api_key=api_key,
+        )
+
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not api_key:
         return None
     return ChatGoogleGenerativeAI(
-        model=GEMINI_MODEL,
+        model=config.GEMINI_MODEL,
         temperature=temperature,
         google_api_key=api_key,
     )
