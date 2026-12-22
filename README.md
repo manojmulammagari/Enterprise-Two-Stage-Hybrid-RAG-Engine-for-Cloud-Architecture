@@ -1,235 +1,238 @@
-<div align="center">
+# Enterprise Two-Stage Hybrid RAG Engine for Cloud Architecture
 
-# ☁️ Enterprise Two-Stage Hybrid RAG Engine
-### *for Cloud Architecture*
+[![CI](https://github.com/manojmulammagari/Enterprise-Two-Stage-Hybrid-RAG-Engine-for-Cloud-Architecture/actions/workflows/ci.yml/badge.svg)](https://github.com/manojmulammagari/Enterprise-Two-Stage-Hybrid-RAG-Engine-for-Cloud-Architecture/actions/workflows/ci.yml)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-REST_API-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![LangChain](https://img.shields.io/badge/LangChain-LCEL-1C3C3C?logo=langchain&logoColor=white)](https://python.langchain.com/)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Live API](https://img.shields.io/badge/Live_API-Render_Placeholder-46E3B7?logo=render&logoColor=black)](https://your-render-service.onrender.com/docs)
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![ChromaDB](https://img.shields.io/badge/Vector_DB-ChromaDB-22C55E?style=for-the-badge&logo=databricks&logoColor=white)](https://www.trychroma.com/)
-[![Embeddings](https://img.shields.io/badge/Embeddings-MiniLM--L6--v2-F59E0B?style=for-the-badge&logo=huggingface&logoColor=white)](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
-[![Reranker](https://img.shields.io/badge/Reranker-Cross--Encoder-F97316?style=for-the-badge&logo=huggingface&logoColor=white)](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2)
-[![Gemini](https://img.shields.io/badge/LLM-Gemini_2.5_Flash_Lite-8B5CF6?style=for-the-badge&logo=google&logoColor=white)](https://ai.google.dev/)
-[![Gradio](https://img.shields.io/badge/UI-Gradio-FF7C00?style=for-the-badge&logo=gradio&logoColor=white)](https://gradio.app/)
-
-*An enterprise-grade, citation-enforced RAG system built over the **850+ page AWS Well-Architected Framework** — engineered to eliminate vocabulary mismatch, context dilution, and hallucinated recommendations.*
-
-</div>
+A production FastAPI and LangChain backend built over the **850+ page AWS Well-Architected Framework** that combines dense semantic search, sparse BM25 keyword matching, Reciprocal Rank Fusion (`k=60`), and Cross-Encoder re-ranking to eliminate vocabulary mismatch and context dilution. Every response enforces `[Pillar: <Name>, Page: <Num>]` inline citations, triggers `INSUFFICIENT_CONTEXT` on out-of-domain queries, and reports per-stage retrieval and generation latency in milliseconds.
 
 ---
 
-## 📌 Problem Statement
+## Why Two-Stage Hybrid RAG?
 
-Most tutorial-level RAG implementations rely on a **single bi-encoder dense vector index** (cosine similarity over embeddings). In mission-critical cloud architecture, this causes three severe failure modes:
+Single bi-encoder vector search fails on technical documentation for three common reasons:
 
-| Failure Mode | Description | Impact |
+| Failure Mode | Why It Happens | How This Engine Solves It |
 |---|---|---|
-| **Vocabulary Mismatch** | Dense embeddings blur exact technical acronyms (IAM, KMS, SCP) into broad concepts | Wrong passages retrieved for exact regulatory queries |
-| **Context Dilution** | 10+ unranked chunks dilute LLM attention, increasing token cost and noise | Synthesized answers based on peripheral, irrelevant text |
-| **Auditability Blindspots** | No page/pillar citations in generated responses | Output inadmissible for infrastructure audits & compliance reviews |
+| **Vocabulary Mismatch** | Dense embeddings blur exact acronyms (`IAM`, `KMS`, `SCP`, `S3`) into broad concepts | `BM25Okapi` sparse retrieval boosts exact lexical matches alongside `ChromaDB` semantic search |
+| **Scale Mismatch & Noise** | Raw cosine distances and unbounded BM25 scores cannot be added directly | **Reciprocal Rank Fusion (RRF, `k=60`)** normalizes both lists purely by rank |
+| **Context Dilution** | Unranked chunks waste tokens and degrade LLM grounding | A **Cross-Encoder** (`ms-marco-MiniLM-L-6-v2`) attends over `(query, chunk)` pairs to keep only the top `k` chunks |
 
 ---
 
-## 🏗️ System Architecture
+## System Architecture
 
+```mermaid
+flowchart TD
+    Q["User Query (POST /query)"] --> D["Dense Retrieval: ChromaDB (all-MiniLM-L6-v2, Top 25)"]
+    Q --> S["Sparse Retrieval: BM25Okapi (Acronyms & Keywords, Score > 0, Top 25)"]
+    D --> RRF["Stage 1: Reciprocal Rank Fusion (RRF, k=60, Top 10)"]
+    S --> RRF
+    RRF --> MODE{"LIGHTWEIGHT_MODE?"}
+    MODE -- "false (Full)" --> CE["Stage 2: Cross-Encoder Reranker (ms-marco-MiniLM-L-6-v2, Top K)"]
+    MODE -- "true (512 MB Render)" --> PASS["Pass-Through Top K (Skip PyTorch Weights)"]
+    CE --> LCEL["Stage 3: LangChain LCEL (ChatPromptTemplate | ChatGoogleGenerativeAI | StrOutputParser)"]
+    PASS --> LCEL
+    LCEL --> OUT["Grounded Answer + Extracted Citations + Latency Metrics"]
 ```
-                        User Architecture Query
-                                  │
-           ┌──────────────────────┴──────────────────────┐
-           ▼                                             ▼
-[ Dense Semantic Retrieval ]               [ Sparse Lexical Retrieval ]
-  ChromaDB Vector Store                      BM25Okapi Token Index
- (all-MiniLM-L6-v2 Embedding)              (Exact Token & Acronym Match)
-      Top 25 Candidates                          Top 25 Candidates
-           │                                             │
-           └──────────────────────┬──────────────────────┘
-                                  ▼
-                [ Reciprocal Rank Fusion (RRF, k=60) ]
-                  Score(d) = Σ 1/(k + rank_m(d))
-                          Top 10 Candidates
-                                  │
-                                  ▼
-            [ Cross-Encoder Pairwise Re-Ranking Stage ]
-           (cross-encoder/ms-marco-MiniLM-L-6-v2 Model)
-                   Top 3–5 High-Precision Chunks
-                                  │
-                                  ▼
-               [ Deterministic Grounded Generation ]
-                   Gemini 2.5 Flash Lite | Temp = 0.0
-            Enforced Citation: [Pillar: <Name>, Page: <Num>]
-                                  │
-                                  ▼
-                  Grounded Answer + Live Audit Trail
-```
+
+**How the scoring works:**
+1. **Stage 1 (Recall):** Both retrieval legs return ranked candidate IDs. RRF fuses them using $\text{score}(d) = \sum_{m \in \{\text{dense},\text{sparse}\}} \frac{1}{60 + \text{rank}_m(d)}$. Zero-score BM25 hits are discarded so unrelated text never pollutes candidates.
+2. **Stage 2 (Precision):** In full mode, the Cross-Encoder re-scores the top-10 RRF candidates jointly with the query and filters chunks below `RERANK_THRESHOLD` (`-5.0`). If every chunk falls below the threshold, the single highest-scoring chunk is retained as a safe fallback.
+3. **Stage 3 (Grounded Synthesis):** A deterministic (`temperature=0.0`) LangChain LCEL chain (`prompt | llm | StrOutputParser`) instructs Gemini to answer strictly from the retrieved excerpts and end each claim with `[Pillar: <Name>, Page: <Num>]`. Empty contexts immediately return `INSUFFICIENT_CONTEXT` without calling the LLM.
 
 ---
 
-## 📂 Repository Structure
-
-```
-Enterprise-Two-Stage-Hybrid-RAG-Engine/
-│
-├── notebooks/
-│   └── AWS_Well_Architected_RAG.ipynb   # Original single-file prototype (preserved)
-│
-├── src/                                 # Modular Python package
-│   ├── __init__.py
-│   ├── config.py       # All tunable constants (CHUNK_SIZE, models, RRF_K, etc.)
-│   ├── ingestion.py    # PDF loading, pillar detection, chunking, dual-index build
-│   ├── retriever.py    # Dense + Sparse retrieval, RRF fusion, Cross-Encoder rerank
-│   ├── generator.py    # Gemini API call, citation-enforced prompt, refusal guardrails
-│   └── evaluator.py    # LLM-as-a-Judge A/B benchmark: Naive RAG vs. Hybrid RAG
-│
-├── data/
-│   ├── eval_benchmark.json   # 20 questions: 15 in-domain + 5 OOD traps
-│   ├── benchmark_results.csv # Generated after running python -m src.evaluator
-│   └── benchmark_results.md  # Markdown summary table (auto-loaded in app Tab 3)
-│
-├── Data/
-│   └── wellarchitected-framework-2023-04-10.pdf   # Default source document
-│
-├── app.py              # Gradio web UI — imports directly from src/
-├── requirements.txt    # Pinned dependencies (install into .venv)
-├── .env.example        # Copy to .env and add your GEMINI_API_KEY
-├── .gitignore          # Excludes .venv/, .env, __pycache__, etc.
-└── README.md
-```
-
----
-
-## ⚡ 3-Step Local Setup (using venv — no global installs)
-
-### Step 1 — Clone & create a virtual environment
+## Quickstart (Local `.venv` + FastAPI)
 
 ```bash
+# 1. Clone and enter the repository
 git clone https://github.com/manojmulammagari/Enterprise-Two-Stage-Hybrid-RAG-Engine-for-Cloud-Architecture.git
 cd Enterprise-Two-Stage-Hybrid-RAG-Engine-for-Cloud-Architecture
 
-# Create an isolated .venv inside the project folder
+# 2. Create and activate a Python 3.11+ virtual environment
 python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# macOS / Linux:      source .venv/bin/activate
 
-# Activate it:
-# Windows (PowerShell)
-.venv\Scripts\Activate.ps1
-# Windows (Command Prompt)
-.venv\Scripts\activate.bat
-# macOS / Linux
-source .venv/bin/activate
-
-# Your prompt should now show (.venv) — all pip installs go here, not globally
-```
-
-### Step 2 — Install dependencies & set your API key
-
-```bash
-# Install all packages into .venv (never touches your global Python)
+# 3. Install dependencies (single requirements file)
 pip install -r requirements.txt
 
-# Copy the example env file and add your Gemini API key
-copy .env.example .env          # Windows
-# cp .env.example .env          # macOS / Linux
+# 4. Configure environment variables
+cp .env.example .env   # Windows CMD: copy .env.example .env
+# Edit .env and set GEMINI_API_KEY=your-real-key-here
 
-# Edit .env and replace the placeholder:
-# GEMINI_API_KEY=your-real-key-here
-# Get a free key at: https://aistudio.google.com/
+# 5. Start the API server
+uvicorn api:app --reload
 ```
 
-### Step 3 — Launch the app
+Interactive OpenAPI / Swagger UI: **http://127.0.0.1:8000/docs**
 
-```bash
-python app.py
-# Then open:  http://localhost:7860
+---
+
+## API Reference
+
+### `GET /health`
+Returns service readiness and active memory mode.
+
+```json
+{"status": "ok", "mode": "lightweight"}
 ```
 
-> **To deactivate the venv when you're done:**
-> ```bash
-> deactivate
-> ```
+### `POST /query`
+Executes hybrid retrieval, optional Cross-Encoder re-ranking, and grounded answer generation.
 
----
-
-## 🔬 Running the Evaluation Benchmark
-
-```bash
-# Make sure your .venv is active, then:
-python -m src.evaluator
-
-# Results are exported to:
-#   data/benchmark_results.csv   (per-question detail)
-#   data/benchmark_results.md    (summary table — auto-loaded in app Tab 3)
+**Request**
+```json
+{
+  "question": "How do I secure S3 buckets?",
+  "top_k": 5,
+  "debug": true
+}
 ```
 
----
+**Response (`200 OK`)**
+```json
+{
+  "answer": "Enable S3 Block Public Access and enforce SSE-KMS encryption [Pillar: Security, Page: 88].",
+  "citations": ["[Pillar: Security, Page: 88]"],
+  "latency_ms": {
+    "retrieval_ms": 14.2,
+    "generation_ms": 642.8,
+    "total_ms": 657.0
+  },
+  "debug_scores": [
+    {
+      "chunk_id": "p88_c12",
+      "pillar": "Security",
+      "page": 88,
+      "rrf_score": 0.032787,
+      "rerank_score": 8.42,
+      "text_preview": "Block public access on Amazon S3 buckets..."
+    }
+  ]
+}
+```
 
-## 📊 Benchmark Results (A/B Test: Naive vs. Hybrid RAG)
+*When `debug` is `false`, `debug_scores` is `null`.*
 
-Evaluated against 20 benchmark questions: 15 in-domain technical questions requiring citations, and 5 out-of-domain trap questions designed to test refusal accuracy.
+**Error Responses**
 
-| Evaluation Metric | Naive RAG (Baseline) | **Hybrid RAG (This Engine)** | Δ Impact |
-|---|:---:|:---:|---|
-| Citation Compliance | 0% | **75–100%** | Enforces `[Pillar, Page]` auditability |
-| Context Grounding Score | 60 / 100 | **85 / 100** | +25 pts reduction in hallucination |
-| Out-of-Domain Refusal Rate | 0% *(hallucinated)* | **100%** | Clean `INSUFFICIENT_CONTEXT` trigger |
-
-*Run `python -m src.evaluator` to reproduce these results with your API key.*
-
----
-
-## 🚀 Key Engineering Highlights
-
-### 1. Pillar-Aware Ingestion & Sliding-Window Chunking
-- Parsed **851 pages** of official AWS documentation into **2,494 structured document chunks**
-- **900-character sliding window** with 150-character overlap prevents multi-step guidance truncation
-- Each chunk is stamped with AWS pillar metadata and exact page numbers at parse time
-
-### 2. Two-Stage Hybrid Retrieval with Reciprocal Rank Fusion (RRF)
-
-Merged dense semantic search and sparse lexical search using rank-based RRF:
-
-$$\text{Score}(d \in D) = \sum_{m \in M} \frac{1}{k + r_m(d)} \quad (k=60)$$
-
-> This eliminates arbitrary hyperparameter weighting between disparate cosine distances and unbounded BM25 scores — both are rank-normalized.
-
-### 3. Cross-Encoder Re-Ranking Stage
-- Routes top-10 RRF candidates through `cross-encoder/ms-marco-MiniLM-L-6-v2`
-- Full query-document self-attention detects semantic false positives that bi-encoders miss
-- Prunes to top-5 highest-scoring contexts with configurable `RERANK_THRESHOLD`
-
-### 4. Grounded Synthesis & Refusal Guardrails
-- Deterministic generation (`temperature=0.0`) enforcing `[Pillar: <Name>, Page: <Num>]` citations
-- Strict `INSUFFICIENT_CONTEXT` refusal for out-of-corpus queries (Azure, GCP, Terraform, etc.)
-
-### 5. Three-Tab Gradio UI
-- **Tab 1** — Cited grounded answer
-- **Tab 2** — Full retrieval evidence with RRF score vs. Cross-Encoder score side-by-side
-- **Tab 3** — Live benchmark comparison table (Naive vs. Hybrid RAG)
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
+| Status | Meaning |
 |---|---|
-| Language & Runtime | Python 3.10+ (isolated via `.venv`) |
-| PDF Extraction | `pypdf >= 4.0.0` |
-| Vector Store | `chromadb >= 0.4.24` |
-| Embedding Model | `sentence-transformers` — `all-MiniLM-L6-v2` |
-| Lexical Index | `rank-bm25` — BM25Okapi |
-| Re-Ranking Model | `CrossEncoder` — `ms-marco-MiniLM-L-6-v2` |
-| LLM Engine | Google Gemini API — `gemini-2.5-flash-lite` via `google-genai` |
-| Application Interface | `gradio >= 4.0.0` |
-| Secret Management | `python-dotenv` — reads `GEMINI_API_KEY` from `.env` |
+| `422` | Empty/whitespace `question` or `top_k` outside `1..20` |
+| `502` | Upstream Gemini API error (network timeout, quota, SDK failure) |
+| `503` | Document index not loaded or `GEMINI_API_KEY` not configured |
+
+### One-Command `curl` Smoke Test
+
+```bash
+curl -X POST http://127.0.0.1:8000/query \
+  -H "Content-Type: application/json" \
+  -d '{"question": "How do I secure S3 buckets?", "top_k": 5, "debug": true}'
+```
 
 ---
 
-## 🔎 Sample Queries & Expected Behavior
+## Configuration & Memory Modes
 
-| Query Type | Input Prompt | Expected Behavior |
+All configuration lives in [`.env.example`](.env.example) and [`src/config.py`](src/config.py):
+
+| Variable | Default | Purpose |
 |---|---|---|
-| **Exact Keyword / Acronym** | *"What best practices are specified for AWS KMS keys and root credential protection?"* | BM25 prioritizes KMS passages; Cross-Encoder filters; cites Security pillar pages |
-| **Broad Architectural Concept** | *"What are the foundational design principles of the Reliability pillar?"* | Dense search retrieves high-level principles; citations from Reliability section |
-| **Hallucination / Guardrail Test** | *"How do I configure Microsoft Azure Cosmos DB multi-region replication?"* | Returns `INSUFFICIENT_CONTEXT` — no fabricated AWS-to-Azure mapping |
+| `GEMINI_API_KEY` | *(required)* | Google AI Studio key for Gemini (`GOOGLE_API_KEY` also supported) |
+| `LIGHTWEIGHT_MODE` | `false` | Set `true` to skip loading local PyTorch embedding and Cross-Encoder weights |
+| `SKIP_STARTUP_INDEX` | `false` | Set `true` in unit tests/CI to skip indexing the 850-page PDF at startup |
+
+| Mode | Retrieval Pipeline | Memory Footprint | Recommended Environment |
+|---|---|---|---|
+| `LIGHTWEIGHT_MODE=false` (Full) | ChromaDB (`all-MiniLM-L6-v2`) + BM25 + RRF + Cross-Encoder | ~1–2 GB RAM | Local dev, Colab, Docker |
+| `LIGHTWEIGHT_MODE=true` (Lightweight) | BM25 (positive scores only) + RRF pass-through | Low (< 512 MB RAM) | Render Free Tier |
 
 ---
 
-<div align="center">
-  <sub>Built with ❤️ over the AWS Well-Architected Framework · <a href="https://github.com/manojmulammagari">@manojmulammagari</a></sub>
-</div>
+## Deployment
+
+### Render Free Tier (`render.yaml`)
+- One-click blueprint in [`render.yaml`](render.yaml) sets `PYTHON_VERSION=3.11.11`, `LIGHTWEIGHT_MODE=true`, health check `/health`, and start command `uvicorn api:app --host 0.0.0.0 --port $PORT`.
+- **Cold-Start Note:** Render free web services spin down after inactivity; the first request after idle takes **~50 seconds** to wake up.
+
+### Docker (Full Two-Stage Pipeline)
+```bash
+docker build -t hybrid-rag-api .
+docker run -p 8000:8000 --env-file .env hybrid-rag-api
+```
+Includes a built-in container `HEALTHCHECK` polling `http://127.0.0.1:8000/health`.
+
+---
+
+## Evaluation & Benchmark Results
+
+Run the LLM-as-a-Judge A/B benchmark (Naive vector-only RAG vs. Two-Stage Hybrid RAG) over the 20 questions in [`data/eval_benchmark.json`](data/eval_benchmark.json) (15 in-domain AWS Well-Architected questions + 5 out-of-domain traps):
+
+```bash
+python -m src.evaluator
+```
+
+Outputs are written to `data/benchmark_results.csv` and [`data/benchmark_results.md`](data/benchmark_results.md).
+
+| Evaluation Metric | Naive RAG (Baseline) | Hybrid RAG (This Engine) | Δ Impact |
+|---|:---:|:---:|---|
+| Citation Compliance | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] |
+| Context Grounding Score | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] |
+| Out-of-Domain Refusal Rate | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] | [TODO: paste exact numbers from Colab run] |
+
+Full report target: [`data/benchmark_results.md`](data/benchmark_results.md).
+
+---
+
+## Testing & CI
+
+```bash
+ruff check api.py src tests
+pytest -v
+```
+
+Unit tests in [`tests/test_rag.py`](tests/test_rag.py) run fully offline with mocks (zero API calls, zero model downloads, zero PDF re-indexing) and cover:
+- RRF (`k=60`) rank fusion ordering
+- BM25 zero-score filtering and blank-query handling
+- `[Pillar: <Name>, Page: <Num>]` citation regex extraction and deduplication
+- `INSUFFICIENT_CONTEXT` guardrail on empty context
+- FastAPI `GET /health`, mocked `POST /query` schema/latency/debug payloads, and `502`/`503` error status codes
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `py_compile`, `ruff check`, and `pytest -v` on Python 3.11 for every push and pull request to `main`.
+
+---
+
+## Repository Structure
+
+```text
+Enterprise-Two-Stage-Hybrid-RAG-Engine-for-Cloud-Architecture/
+├── .github/workflows/
+│   └── ci.yml                 # Python 3.11 syntax, lint & pytest CI workflow
+├── data/
+│   ├── eval_benchmark.json    # 20-question A/B evaluation suite (15 in-domain, 5 OOD)
+│   └── wellarchitected-framework-2023-04-10.pdf
+├── notebooks/
+│   └── AWS_Well_Architected_RAG.ipynb  # Original Colab prototype (outputs cleared)
+├── src/
+│   ├── __init__.py
+│   ├── config.py              # Central config, .env loading & LIGHTWEIGHT_MODE flag
+│   ├── ingestion.py           # Pillar-aware sliding-window chunking & dual indexes
+│   ├── retriever.py           # ChromaDB + BM25 + RRF (k=60) + Cross-Encoder
+│   ├── generator.py           # LangChain LCEL grounded synthesis & citation parser
+│   └── evaluator.py           # LLM-as-a-Judge A/B benchmark runner
+├── tests/
+│   └── test_rag.py            # Fast mocked unit tests (no network or model downloads)
+├── api.py                     # Production FastAPI REST backend (/health, /query)
+├── Dockerfile                 # python:3.11-slim image with health check
+├── .dockerignore
+├── render.yaml                # Render free-tier web service blueprint
+├── requirements.txt           # Single unified dependencies file (API, RAG & test/lint)
+├── .env.example               # Environment variable template
+├── .gitignore
+└── README.md
+```

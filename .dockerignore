@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+venv
+env
+__pycache__
+*.pyc
+*.pyo
+.env
+.pytest_cache
+.ruff_cache
+notebooks
+tests
+data/benchmark_results.*
+README.md
+.DS_Store
+Thumbs.db
