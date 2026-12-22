@@ -3,28 +3,28 @@ __pycache__/
 *.py[cod]
 *.pyo
 
-# Virtual environment — NEVER commit this folder
+# Virtual environments
 .venv/
 venv/
 env/
 
-# Secret keys — NEVER commit this file
+# Secrets
 .env
 
-# ChromaDB on-disk storage (if you switch to persistent mode)
+# Vector DB & local caches
 chroma_db/
+.pytest_cache/
+.ruff_cache/
 
-# Evaluation output files
+# Generated evaluation outputs
 data/benchmark_results.csv
 data/benchmark_results.md
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
 
-# OS files
+# OS & IDE files
 .DS_Store
 Thumbs.db
-
-# IDE files
 .vscode/
 .idea/
