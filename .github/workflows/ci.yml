@@ -26,10 +26,10 @@ jobs:
           pip install -r requirements.txt
 
       - name: Syntax check
-        run: python -m py_compile api.py src/config.py src/ingestion.py src/retriever.py src/generator.py src/evaluator.py tests/test_rag.py
+        run: python -m py_compile api.py app.py src/config.py src/ingestion.py src/retriever.py src/generator.py src/evaluator.py tests/test_rag.py tests/test_app.py
 
       - name: Lint Python files
-        run: ruff check api.py src tests
+        run: ruff check api.py app.py src tests
 
       - name: Run unit tests
         run: python -m pytest -v

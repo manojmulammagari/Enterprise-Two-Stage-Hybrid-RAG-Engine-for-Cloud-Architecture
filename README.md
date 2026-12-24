@@ -71,6 +71,16 @@ uvicorn api:app --reload
 
 Interactive OpenAPI / Swagger UI: **http://127.0.0.1:8000/docs**
 
+### Streamlit UI (Optional Frontend)
+
+With the FastAPI server running, start the Streamlit interface in a second terminal:
+
+```bash
+streamlit run app.py
+```
+
+By default it connects to `http://127.0.0.1:8000` (override with `API_BASE_URL` or in the sidebar). It lets you ask questions, adjust `top_k`, inspect RRF / Cross-Encoder retrieval scores, and verify `INSUFFICIENT_CONTEXT` refusals.
+
 ---
 
 ## API Reference
@@ -199,7 +209,7 @@ Full report target: [`data/benchmark_results.md`](data/benchmark_results.md).
 ## Testing & CI
 
 ```bash
-ruff check api.py src tests
+ruff check api.py app.py src tests
 pytest -v
 ```
 
@@ -233,8 +243,12 @@ Enterprise-Two-Stage-Hybrid-RAG-Engine-for-Cloud-Architecture/
 │   ├── generator.py           # LangChain LCEL grounded synthesis & citation parser
 │   └── evaluator.py           # LLM-as-a-Judge A/B benchmark runner
 ├── tests/
+│   ├── test_app.py            # Unit tests for Streamlit API/formatting helpers
 │   └── test_rag.py            # Fast mocked unit tests (no network or model downloads)
+├── .streamlit/
+│   └── config.toml            # Clean light theme for the Streamlit UI
 ├── api.py                     # Production FastAPI REST backend (/health, /query)
+├── app.py                     # Streamlit Q&A frontend calling the FastAPI backend
 ├── Dockerfile                 # python:3.11-slim image with health check
 ├── .dockerignore
 ├── render.yaml                # Render free-tier web service blueprint
