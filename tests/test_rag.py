@@ -14,8 +14,20 @@ from src.generator import (
     extract_citations,
     generate_grounded_answer,
 )
-from src.ingestion import DocumentChunk
+from src.ingestion import PDF_HEADER_ARTIFACT, DocumentChunk, clean_page_text
 from src.retriever import RetrievedChunk, reciprocal_rank_fusion, sparse_retrieve
+
+
+def test_clean_page_text_strips_pdf_artifact() -> None:
+    """PDF subtitle artifact (inline or line-wrapped) is removed and whitespace collapsed."""
+    raw = (
+        f"AWS Well-Architected Framework (2023-04-10) {PDF_HEADER_ARTIFACT}\n"
+        f"  Security\t\n***Unable to locate \nsubtitle***   pillar guidance."
+    )
+
+    assert clean_page_text(raw) == (
+        "AWS Well-Architected Framework (2023-04-10) Security pillar guidance."
+    )
 
 
 def test_reciprocal_rank_fusion_ordering() -> None:

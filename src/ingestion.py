@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 CHROMA_BATCH_SIZE = 100  # Avoids ChromaDB internal batch payload limits
+PDF_HEADER_ARTIFACT = "***Unable to locate subtitle***"
 
 
 @dataclass(slots=True)
@@ -38,6 +39,13 @@ class DocumentChunk:
     page: int
     pillar: str
     chunk_id: str
+
+
+def clean_page_text(raw_text: str) -> str:
+    """Strip known PDF header artifacts (even when line-wrapped) and normalize whitespace."""
+    normalized = re.sub(r"\s+", " ", raw_text)
+    without_artifact = normalized.replace(PDF_HEADER_ARTIFACT, " ")
+    return re.sub(r"\s+", " ", without_artifact).strip()
 
 
 def detect_pillar(page_text: str, current_pillar: str) -> str:
@@ -69,7 +77,7 @@ def extract_and_chunk_pdf(
 
     for page_idx, page in enumerate(reader.pages):
         page_num = page_idx + 1
-        cleaned_text = re.sub(r"\s+", " ", page.extract_text() or "").strip()
+        cleaned_text = clean_page_text(page.extract_text() or "")
         if not cleaned_text:
             continue
 
