@@ -19,7 +19,6 @@ A production FastAPI, LangChain, and Streamlit RAG system built over the **850+ 
 | **Chat UI (Streamlit)** | [enterprise-two-stage-hybrid-rag-engine-for-cloud-architecture.streamlit.app](https://enterprise-two-stage-hybrid-rag-engine-for-cloud-architecture.streamlit.app/) |
 | **API Docs (Swagger UI)** | [hybrid-rag-api-3aq7.onrender.com/docs](https://hybrid-rag-api-3aq7.onrender.com/docs) |
 | **Health Check** | [hybrid-rag-api-3aq7.onrender.com/health](https://hybrid-rag-api-3aq7.onrender.com/health) |
-| **API Base URL** | `https://hybrid-rag-api-3aq7.onrender.com` |
 
 **Example query to try immediately:**
 > `How should we protect IAM root user credentials and enforce MFA?`
